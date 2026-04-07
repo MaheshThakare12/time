@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Timetable Clash Detector</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <nav class="navbar" data-testid="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">Timetable Manager</div>
+            <div class="nav-links">
+                <a href="dashboard.html" class="active" data-testid="nav-dashboard">Dashboard</a>
+                <a href="faculty.html" data-testid="nav-faculty">Faculty</a>
+                <a href="subjects.html" data-testid="nav-subjects">Subjects</a>
+                <a href="rooms.html" data-testid="nav-rooms">Rooms</a>
+                <a href="timetable.html" data-testid="nav-create-timetable">Create Timetable</a>
+                <a href="view_timetable.html" data-testid="nav-view-timetable">View Timetable</a>
+                <button id="logoutBtn" class="btn btn-secondary" data-testid="logout-button">Logout</button>
+            </div>
+        </div>
+    </nav>
+    
+    <div class="container" data-testid="dashboard-container">
+        <h1>Dashboard</h1>
+        
+        <div class="stats-grid">
+            <div class="stat-card" data-testid="stat-faculty">
+                <h3>Total Faculty</h3>
+                <p class="stat-number" id="totalFaculty">0</p>
+            </div>
+            <div class="stat-card" data-testid="stat-subjects">
+                <h3>Total Subjects</h3>
+                <p class="stat-number" id="totalSubjects">0</p>
+            </div>
+            <div class="stat-card" data-testid="stat-rooms">
+                <h3>Total Rooms</h3>
+                <p class="stat-number" id="totalRooms">0</p>
+            </div>
+            <div class="stat-card" data-testid="stat-timetable">
+                <h3>Timetable Entries</h3>
+                <p class="stat-number" id="totalTimetable">0</p>
+            </div>
+        </div>
+        
+        <div class="section">
+            <h2>Quick Actions</h2>
+            <div class="action-grid">
+                <a href="faculty.html" class="action-card" data-testid="action-add-faculty">
+                    <h3>Add Faculty</h3>
+                    <p>Add new faculty members to the system</p>
+                </a>
+                <a href="subjects.html" class="action-card" data-testid="action-add-subject">
+                    <h3>Add Subject</h3>
+                    <p>Create new subjects for departments</p>
+                </a>
+                <a href="rooms.html" class="action-card" data-testid="action-add-room">
+                    <h3>Add Room</h3>
+                    <p>Register new rooms and labs</p>
+                </a>
+                <a href="timetable.html" class="action-card" data-testid="action-create-timetable">
+                    <h3>Create Timetable</h3>
+                    <p>Schedule classes with clash detection</p>
+                </a>
+            </div>
+        </div>
+        
+        <div class="section">
+            <h2>Analytics</h2>
+            <div class="analytics-container">
+                <div class="analytics-card">
+                    <h3>Faculty Workload</h3>
+                    <div id="facultyWorkload" data-testid="faculty-workload-list">Loading...</div>
+                </div>
+                <div class="analytics-card">
+                    <h3>Room Utilization</h3>
+                    <div id="roomUtilization" data-testid="room-utilization-list">Loading...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const API_URL = 'http://localhost:5000';
+        
+        // Logout functionality
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            try {
+                await fetch(`${API_URL}/auth/logout`, {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+                window.location.href = 'index.html';
+            } catch (error) {
+                console.error('Logout error:', error);
+            }
+        });
+        
+        // Load dashboard stats
+        async function loadStats() {
+            try {
+                const [faculty, subjects, rooms, timetable] = await Promise.all([
+                    fetch(`${API_URL}/faculty/`, {credentials: 'include'}).then(r => r.json()),
+                    fetch(`${API_URL}/subjects/`, {credentials: 'include'}).then(r => r.json()),
+                    fetch(`${API_URL}/rooms/`, {credentials: 'include'}).then(r => r.json()),
+                    fetch(`${API_URL}/timetable/view`, {credentials: 'include'}).then(r => r.json())
+                ]);
+                
+                document.getElementById('totalFaculty').textContent = faculty.data?.length || 0;
+                document.getElementById('totalSubjects').textContent = subjects.data?.length || 0;
+                document.getElementById('totalRooms').textContent = rooms.data?.length || 0;
+                document.getElementById('totalTimetable').textContent = timetable.data?.length || 0;
+            } catch (error) {
+                console.error('Error loading stats:', error);
+            }
+        }
+        
+        // Load faculty workload
+        async function loadFacultyWorkload() {
+            try {
+                const response = await fetch(`${API_URL}/timetable/analytics/faculty-workload`, {
+                    credentials: 'include'
+                });
+                const data = await response.json();
+                
+                const container = document.getElementById('facultyWorkload');
+                if (data.success && data.data.length > 0) {
+                    container.innerHTML = data.data.slice(0, 5).map(item => `
+                        <div class="workload-item">
+                            <strong>${item.faculty_name}</strong>
+                            <span>${item.total_classes} classes</span>
+                        </div>
+                    `).join('');
+                } else {
+                    container.innerHTML = '<p>No data available</p>';
+                }
+            } catch (error) {
+                console.error('Error loading workload:', error);
+                document.getElementById('facultyWorkload').innerHTML = '<p>Error loading data</p>';
+            }
+        }
+        
+        // Load room utilization
+        async function loadRoomUtilization() {
+            try {
+                const response = await fetch(`${API_URL}/timetable/analytics/room-utilization`, {
+                    credentials: 'include'
+                });
+                const data = await response.json();
+                
+                const container = document.getElementById('roomUtilization');
+                if (data.success && data.data.length > 0) {
+                    container.innerHTML = data.data.slice(0, 5).map(item => `
+                        <div class="workload-item">
+                            <strong>${item.room_number}</strong>
+                            <span>${item.utilization_percentage}% utilized</span>
+                        </div>
+                    `).join('');
+                } else {
+                    container.innerHTML = '<p>No data available</p>';
+                }
+            } catch (error) {
+                console.error('Error loading utilization:', error);
+                document.getElementById('roomUtilization').innerHTML = '<p>Error loading data</p>';
+            }
+        }
+        
+        // Initialize
+        loadStats();
+        loadFacultyWorkload();
+        loadRoomUtilization();
+    </script>
+</body>
+</html>

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Room Management</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">Timetable Manager</div>
+            <div class="nav-links">
+                <a href="dashboard.html">Dashboard</a>
+                <a href="faculty.html">Faculty</a>
+                <a href="subjects.html">Subjects</a>
+                <a href="rooms.html" class="active">Rooms</a>
+                <a href="timetable.html">Create Timetable</a>
+                <a href="view_timetable.html">View Timetable</a>
+                <button id="logoutBtn" class="btn btn-secondary">Logout</button>
+            </div>
+        </div>
+    </nav>
+    
+    <div class="container">
+        <h1>Room Management</h1>
+        
+        <div class="card">
+            <h2>Add New Room</h2>
+            <form id="roomForm">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="room_number">Room Number *</label>
+                        <input type="text" id="room_number" required data-testid="room-number-input">
+                    </div>
+                    <div class="form-group">
+                        <label for="capacity">Capacity *</label>
+                        <input type="number" id="capacity" required min="1" data-testid="room-capacity-input">
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="building">Building</label>
+                        <input type="text" id="building" data-testid="room-building-input">
+                    </div>
+                    <div class="form-group">
+                        <label for="room_type">Room Type</label>
+                        <select id="room_type" data-testid="room-type-select">
+                            <option value="Lecture Hall">Lecture Hall</option>
+                            <option value="Lab">Lab</option>
+                            <option value="Seminar Room">Seminar Room</option>
+                            <option value="Tutorial Room">Tutorial Room</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div id="message" style="display: none;" data-testid="room-message"></div>
+                
+                <button type="submit" class="btn btn-success" data-testid="room-submit-button">Add Room</button>
+            </form>
+        </div>
+        
+        <div class="card">
+            <h2>All Rooms</h2>
+            <div class="table-container">
+                <table data-testid="rooms-table">
+                    <thead>
+                        <tr>
+                            <th>Room Number</th>
+                            <th>Building</th>
+                            <th>Capacity</th>
+                            <th>Type</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="roomList">
+                        <tr><td colspan="5" style="text-align: center;">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const API_URL = 'http://localhost:5000';
+        
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            await fetch(`${API_URL}/auth/logout`, { method: 'POST', credentials: 'include' });
+            window.location.href = 'index.html';
+        });
+        
+        async function loadRooms() {
+            const response = await fetch(`${API_URL}/rooms/`, { credentials: 'include' });
+            const data = await response.json();
+            const tbody = document.getElementById('roomList');
+            
+            if (data.success && data.data.length > 0) {
+                tbody.innerHTML = data.data.map(room => `
+                    <tr data-testid="room-row-${room.id}">
+                        <td>${room.room_number}</td>
+                        <td>${room.building || 'N/A'}</td>
+                        <td>${room.capacity}</td>
+                        <td>${room.room_type}</td>
+                        <td>
+                            <button onclick="deleteRoom(${room.id})" class="btn btn-danger btn-small" data-testid="delete-room-${room.id}">Delete</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } else {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center;">No rooms found</td></tr>';
+            }
+        }
+        
+        document.getElementById('roomForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = {
+                room_number: document.getElementById('room_number').value,
+                capacity: parseInt(document.getElementById('capacity').value),
+                building: document.getElementById('building').value,
+                room_type: document.getElementById('room_type').value
+            };
+            
+            try {
+                const response = await fetch(`${API_URL}/rooms/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify(formData)
+                });
+                
+                const data = await response.json();
+                const messageDiv = document.getElementById('message');
+                
+                if (data.success) {
+                    messageDiv.className = 'success-message';
+                    messageDiv.textContent = 'Room added successfully!';
+                    messageDiv.style.display = 'block';
+                    document.getElementById('roomForm').reset();
+                    loadRooms();
+                    setTimeout(() => messageDiv.style.display = 'none', 3000);
+                } else {
+                    messageDiv.className = 'error-message';
+                    messageDiv.textContent = data.error;
+                    messageDiv.style.display = 'block';
+                }
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        });
+        
+        async function deleteRoom(id) {
+            if (!confirm('Are you sure you want to delete this room?')) return;
+            
+            const response = await fetch(`${API_URL}/rooms/${id}`, {
+                method: 'DELETE',
+                credentials: 'include'
+            });
+            
+            if (response.ok) {
+                loadRooms();
+            }
+        }
+        
+        loadRooms();
+    </script>
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Faculty Management</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">Timetable Manager</div>
+            <div class="nav-links">
+                <a href="dashboard.html">Dashboard</a>
+                <a href="faculty.html" class="active">Faculty</a>
+                <a href="subjects.html">Subjects</a>
+                <a href="rooms.html">Rooms</a>
+                <a href="timetable.html">Create Timetable</a>
+                <a href="view_timetable.html">View Timetable</a>
+                <button id="logoutBtn" class="btn btn-secondary">Logout</button>
+            </div>
+        </div>
+    </nav>
+    
+    <div class="container">
+        <h1>Faculty Management</h1>
+        
+        <div class="card">
+            <h2>Add New Faculty</h2>
+            <form id="facultyForm">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="name">Name *</label>
+                        <input type="text" id="name" required data-testid="faculty-name-input">
+                    </div>
+                    <div class="form-group">
+                        <label for="email">Email *</label>
+                        <input type="email" id="email" required data-testid="faculty-email-input">
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="phone">Phone</label>
+                        <input type="tel" id="phone" data-testid="faculty-phone-input">
+                    </div>
+                    <div class="form-group">
+                        <label for="department">Department *</label>
+                        <select id="department" required data-testid="faculty-department-select">
+                            <option value="">Select Department</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div id="message" style="display: none;" data-testid="faculty-message"></div>
+                
+                <button type="submit" class="btn btn-success" data-testid="faculty-submit-button">Add Faculty</button>
+            </form>
+        </div>
+        
+        <div class="card">
+            <h2>All Faculty Members</h2>
+            <div class="table-container">
+                <table data-testid="faculty-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Phone</th>
+                            <th>Department</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="facultyList">
+                        <tr><td colspan="5" style="text-align: center;">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const API_URL = 'http://localhost:5000';
+        
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            await fetch(`${API_URL}/auth/logout`, { method: 'POST', credentials: 'include' });
+            window.location.href = 'index.html';
+        });
+        
+        async function loadDepartments() {
+            const response = await fetch(`${API_URL}/timetable/departments`, { credentials: 'include' });
+            const data = await response.json();
+            const select = document.getElementById('department');
+            data.data.forEach(dept => {
+                const option = document.createElement('option');
+                option.value = dept.id;
+                option.textContent = `${dept.name} (${dept.code})`;
+                select.appendChild(option);
+            });
+        }
+        
+        async function loadFaculty() {
+            const response = await fetch(`${API_URL}/faculty/`, { credentials: 'include' });
+            const data = await response.json();
+            const tbody = document.getElementById('facultyList');
+            
+            if (data.success && data.data.length > 0) {
+                tbody.innerHTML = data.data.map(faculty => `
+                    <tr data-testid="faculty-row-${faculty.id}">
+                        <td>${faculty.name}</td>
+                        <td>${faculty.email}</td>
+                        <td>${faculty.phone || 'N/A'}</td>
+                        <td>${faculty.department_name}</td>
+                        <td>
+                            <button onclick="deleteFaculty(${faculty.id})" class="btn btn-danger btn-small" data-testid="delete-faculty-${faculty.id}">Delete</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } else {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center;">No faculty members found</td></tr>';
+            }
+        }
+        
+        document.getElementById('facultyForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = {
+                name: document.getElementById('name').value,
+                email: document.getElementById('email').value,
+                phone: document.getElementById('phone').value,
+                department_id: parseInt(document.getElementById('department').value)
+            };
+            
+            try {
+                const response = await fetch(`${API_URL}/faculty/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify(formData)
+                });
+                
+                const data = await response.json();
+                const messageDiv = document.getElementById('message');
+                
+                if (data.success) {
+                    messageDiv.className = 'success-message';
+                    messageDiv.textContent = 'Faculty added successfully!';
+                    messageDiv.style.display = 'block';
+                    document.getElementById('facultyForm').reset();
+                    loadFaculty();
+                    setTimeout(() => messageDiv.style.display = 'none', 3000);
+                } else {
+                    messageDiv.className = 'error-message';
+                    messageDiv.textContent = data.error;
+                    messageDiv.style.display = 'block';
+                }
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        });
+        
+        async function deleteFaculty(id) {
+            if (!confirm('Are you sure you want to delete this faculty member?')) return;
+            
+            const response = await fetch(`${API_URL}/faculty/${id}`, {
+                method: 'DELETE',
+                credentials: 'include'
+            });
+            
+            if (response.ok) {
+                loadFaculty();
+            }
+        }
+        
+        loadDepartments();
+        loadFaculty();
+    </script>
+</body>
+</html>

@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>View Timetable</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">Timetable Manager</div>
+            <div class="nav-links">
+                <a href="dashboard.html">Dashboard</a>
+                <a href="faculty.html">Faculty</a>
+                <a href="subjects.html">Subjects</a>
+                <a href="rooms.html">Rooms</a>
+                <a href="timetable.html">Create Timetable</a>
+                <a href="view_timetable.html" class="active">View Timetable</a>
+                <button id="logoutBtn" class="btn btn-secondary">Logout</button>
+            </div>
+        </div>
+    </nav>
+    
+    <div class="container">
+        <h1>View Timetable</h1>
+        
+        <div class="filter-section" data-testid="filter-section">
+            <div class="form-group">
+                <label for="filterSemester">Semester</label>
+                <select id="filterSemester" data-testid="filter-semester">
+                    <option value="">All Semesters</option>
+                    <option value="1">Semester 1</option>
+                    <option value="2">Semester 2</option>
+                    <option value="3" selected>Semester 3</option>
+                    <option value="4">Semester 4</option>
+                    <option value="5">Semester 5</option>
+                    <option value="6">Semester 6</option>
+                    <option value="7">Semester 7</option>
+                    <option value="8">Semester 8</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="filterSection">Section</label>
+                <input type="text" id="filterSection" placeholder="e.g., A" value="A" data-testid="filter-section">
+            </div>
+            <div class="form-group">
+                <label for="filterYear">Academic Year</label>
+                <input type="text" id="filterYear" value="2024-25" data-testid="filter-year">
+            </div>
+            <button onclick="loadTimetable()" class="btn btn-primary" data-testid="filter-apply-button">Apply Filter</button>
+        </div>
+        
+        <div class="card">
+            <h2 id="timetableTitle" data-testid="timetable-title">Timetable - Semester 3, Section A</h2>
+            <div id="timetableContainer" data-testid="timetable-container">
+                <p style="text-align: center; padding: 40px;">Loading timetable...</p>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h2>All Timetable Entries</h2>
+            <div class="table-container">
+                <table data-testid="timetable-entries-table">
+                    <thead>
+                        <tr>
+                            <th>Day</th>
+                            <th>Time</th>
+                            <th>Subject</th>
+                            <th>Faculty</th>
+                            <th>Room</th>
+                            <th>Sem-Sec</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="timetableList">
+                        <tr><td colspan="7" style="text-align: center;">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const API_URL = 'http://localhost:5000';
+        
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            await fetch(`${API_URL}/auth/logout`, { method: 'POST', credentials: 'include' });
+            window.location.href = 'index.html';
+        });
+        
+        async function loadTimetable() {
+            const semester = document.getElementById('filterSemester').value;
+            const section = document.getElementById('filterSection').value;
+            const year = document.getElementById('filterYear').value;
+            
+            if (!semester || !section) {
+                document.getElementById('timetableContainer').innerHTML = 
+                    '<p style="text-align: center; padding: 40px; color: #666;">Please select semester and section to view timetable</p>';
+                return;
+            }
+            
+            try {
+                const response = await fetch(
+                    `${API_URL}/timetable/view?semester=${semester}&section=${section}&academic_year=${year}`,
+                    { credentials: 'include' }
+                );
+                const data = await response.json();
+                
+                document.getElementById('timetableTitle').textContent = 
+                    `Timetable - Semester ${semester}, Section ${section} (${year})`;
+                
+                if (data.success && data.data.length > 0) {
+                    renderTimetableGrid(data.data);
+                } else {
+                    document.getElementById('timetableContainer').innerHTML = 
+                        '<p style="text-align: center; padding: 40px; color: #666;">No timetable entries found for this semester and section</p>';
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('timetableContainer').innerHTML = 
+                    '<p style="text-align: center; padding: 40px; color: #c33;">Error loading timetable</p>';
+            }
+        }
+        
+        function renderTimetableGrid(entries) {
+            const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            const timeSlots = [...new Set(entries.map(e => `${e.start_time.substring(0,5)}-${e.end_time.substring(0,5)}`))];
+            
+            let html = '<div class="timetable-grid">';
+            
+            // Header row
+            html += '<div class="timetable-header">Time/Day</div>';
+            days.forEach(day => {
+                html += `<div class="timetable-header">${day}</div>`;
+            });
+            
+            // Time slot rows
+            timeSlots.forEach(timeSlot => {
+                html += `<div class="timetable-time">${timeSlot}</div>`;
+                
+                days.forEach(day => {
+                    const entry = entries.find(e => 
+                        e.day === day && 
+                        `${e.start_time.substring(0,5)}-${e.end_time.substring(0,5)}` === timeSlot
+                    );
+                    
+                    if (entry) {
+                        html += `
+                            <div class="timetable-cell">
+                                <div class="timetable-entry">
+                                    <strong>${entry.subject_code}</strong>
+                                    <small>${entry.subject_name}</small>
+                                    <small>Faculty: ${entry.faculty_name}</small>
+                                    <small>Room: ${entry.room_number}</small>
+                                </div>
+                            </div>
+                        `;
+                    } else {
+                        html += '<div class="timetable-cell"></div>';
+                    }
+                });
+            });
+            
+            html += '</div>';
+            document.getElementById('timetableContainer').innerHTML = html;
+        }
+        
+        async function loadAllEntries() {
+            const year = document.getElementById('filterYear').value;
+            const response = await fetch(`${API_URL}/timetable/view?academic_year=${year}`, {
+                credentials: 'include'
+            });
+            const data = await response.json();
+            const tbody = document.getElementById('timetableList');
+            
+            if (data.success && data.data.length > 0) {
+                tbody.innerHTML = data.data.map(entry => `
+                    <tr data-testid="timetable-entry-${entry.id}">
+                        <td>${entry.day}</td>
+                        <td>${entry.start_time.substring(0,5)} - ${entry.end_time.substring(0,5)}</td>
+                        <td>${entry.subject_name} (${entry.subject_code})</td>
+                        <td>${entry.faculty_name}</td>
+                        <td>${entry.room_number}</td>
+                        <td>${entry.semester}-${entry.section}</td>
+                        <td>
+                            <button onclick="deleteEntry(${entry.id})" class="btn btn-danger btn-small" data-testid="delete-entry-${entry.id}">Delete</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } else {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align: center;">No entries found</td></tr>';
+            }
+        }
+        
+        async function deleteEntry(id) {
+            if (!confirm('Are you sure you want to delete this timetable entry?')) return;
+            
+            const response = await fetch(`${API_URL}/timetable/${id}`, {
+                method: 'DELETE',
+                credentials: 'include'
+            });
+            
+            if (response.ok) {
+                loadTimetable();
+                loadAllEntries();
+            }
+        }
+        
+        loadTimetable();
+        loadAllEntries();
+    </script>
+</body>
+</html>

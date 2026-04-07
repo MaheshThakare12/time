@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Timetable</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">Timetable Manager</div>
+            <div class="nav-links">
+                <a href="dashboard.html">Dashboard</a>
+                <a href="faculty.html">Faculty</a>
+                <a href="subjects.html">Subjects</a>
+                <a href="rooms.html">Rooms</a>
+                <a href="timetable.html" class="active">Create Timetable</a>
+                <a href="view_timetable.html">View Timetable</a>
+                <button id="logoutBtn" class="btn btn-secondary">Logout</button>
+            </div>
+        </div>
+    </nav>
+    
+    <div class="container">
+        <h1>Create Timetable Entry</h1>
+        
+        <div class="card">
+            <h2>Schedule a Class</h2>
+            <p style="color: #666; margin-bottom: 20px;">The system will automatically detect clashes with faculty, rooms, and existing schedules.</p>
+            
+            <form id="timetableForm">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="faculty">Faculty *</label>
+                        <select id="faculty" required data-testid="timetable-faculty-select">
+                            <option value="">Select Faculty</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="subject">Subject *</label>
+                        <select id="subject" required data-testid="timetable-subject-select">
+                            <option value="">Select Subject</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="room">Room *</label>
+                        <select id="room" required data-testid="timetable-room-select">
+                            <option value="">Select Room</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="timeslot">Time Slot *</label>
+                        <select id="timeslot" required data-testid="timetable-timeslot-select">
+                            <option value="">Select Time Slot</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="semester">Semester *</label>
+                        <select id="semester" required data-testid="timetable-semester-select">
+                            <option value="">Select Semester</option>
+                            <option value="1">Semester 1</option>
+                            <option value="2">Semester 2</option>
+                            <option value="3">Semester 3</option>
+                            <option value="4">Semester 4</option>
+                            <option value="5">Semester 5</option>
+                            <option value="6">Semester 6</option>
+                            <option value="7">Semester 7</option>
+                            <option value="8">Semester 8</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="section">Section *</label>
+                        <input type="text" id="section" required placeholder="e.g., A, B, C" data-testid="timetable-section-input">
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="academic_year">Academic Year *</label>
+                    <input type="text" id="academic_year" value="2024-25" required data-testid="timetable-year-input">
+                </div>
+                
+                <div id="message" style="display: none;" data-testid="timetable-message"></div>
+                
+                <button type="submit" class="btn btn-success" data-testid="timetable-submit-button">Create Timetable Entry</button>
+            </form>
+        </div>
+        
+        <div class="card">
+            <h2>About Clash Detection</h2>
+            <div style="background: #f8f9fa; padding: 20px; border-radius: 8px;">
+                <h3 style="color: #667eea; margin-bottom: 12px;">Automatic Triggers in Database:</h3>
+                <ul style="color: #666; line-height: 1.8;">
+                    <li><strong>Faculty Clash Prevention:</strong> A faculty member cannot be assigned to two different classes at the same time</li>
+                    <li><strong>Room Clash Prevention:</strong> A room cannot be double-booked for the same time slot</li>
+                    <li><strong>Duplicate Subject Prevention:</strong> Same subject cannot appear twice in the same section's time slot</li>
+                </ul>
+                <p style="color: #666; margin-top: 12px;"><em>If any clash is detected, the system will show an error message and prevent the entry.</em></p>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const API_URL = 'http://localhost:5000';
+        
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            await fetch(`${API_URL}/auth/logout`, { method: 'POST', credentials: 'include' });
+            window.location.href = 'index.html';
+        });
+        
+        async function loadFaculty() {
+            const response = await fetch(`${API_URL}/faculty/`, { credentials: 'include' });
+            const data = await response.json();
+            const select = document.getElementById('faculty');
+            data.data.forEach(faculty => {
+                const option = document.createElement('option');
+                option.value = faculty.id;
+                option.textContent = `${faculty.name} (${faculty.department_name})`;
+                select.appendChild(option);
+            });
+        }
+        
+        async function loadSubjects() {
+            const response = await fetch(`${API_URL}/subjects/`, { credentials: 'include' });
+            const data = await response.json();
+            const select = document.getElementById('subject');
+            data.data.forEach(subject => {
+                const option = document.createElement('option');
+                option.value = subject.id;
+                option.textContent = `${subject.name} (${subject.code})`;
+                select.appendChild(option);
+            });
+        }
+        
+        async function loadRooms() {
+            const response = await fetch(`${API_URL}/rooms/`, { credentials: 'include' });
+            const data = await response.json();
+            const select = document.getElementById('room');
+            data.data.forEach(room => {
+                const option = document.createElement('option');
+                option.value = room.id;
+                option.textContent = `${room.room_number} - ${room.building} (${room.capacity} seats)`;
+                select.appendChild(option);
+            });
+        }
+        
+        async function loadTimeslots() {
+            const response = await fetch(`${API_URL}/timetable/timeslots`, { credentials: 'include' });
+            const data = await response.json();
+            const select = document.getElementById('timeslot');
+            
+            let currentDay = '';
+            data.data.forEach(slot => {
+                if (slot.day !== currentDay) {
+                    currentDay = slot.day;
+                    const optgroup = document.createElement('optgroup');
+                    optgroup.label = slot.day;
+                    select.appendChild(optgroup);
+                }
+                
+                const option = document.createElement('option');
+                option.value = slot.id;
+                option.textContent = `${slot.slot_name} (${slot.start_time.substring(0,5)} - ${slot.end_time.substring(0,5)})`;
+                select.lastChild.appendChild(option);
+            });
+        }
+        
+        document.getElementById('timetableForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = {
+                faculty_id: parseInt(document.getElementById('faculty').value),
+                subject_id: parseInt(document.getElementById('subject').value),
+                room_id: parseInt(document.getElementById('room').value),
+                timeslot_id: parseInt(document.getElementById('timeslot').value),
+                semester: parseInt(document.getElementById('semester').value),
+                section: document.getElementById('section').value.toUpperCase(),
+                academic_year: document.getElementById('academic_year').value
+            };
+            
+            try {
+                const response = await fetch(`${API_URL}/timetable/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify(formData)
+                });
+                
+                const data = await response.json();
+                const messageDiv = document.getElementById('message');
+                
+                if (data.success) {
+                    messageDiv.className = 'success-message';
+                    messageDiv.textContent = '✓ Timetable entry created successfully! No clashes detected.';
+                    messageDiv.style.display = 'block';
+                    document.getElementById('timetableForm').reset();
+                    document.getElementById('academic_year').value = '2024-25';
+                    setTimeout(() => messageDiv.style.display = 'none', 5000);
+                } else {
+                    messageDiv.className = 'error-message';
+                    messageDiv.textContent = '⚠ Clash Detected: ' + data.error;
+                    messageDiv.style.display = 'block';
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                const messageDiv = document.getElementById('message');
+                messageDiv.className = 'error-message';
+                messageDiv.textContent = 'Connection error. Please try again.';
+                messageDiv.style.display = 'block';
+            }
+        });
+        
+        loadFaculty();
+        loadSubjects();
+        loadRooms();
+        loadTimeslots();
+    </script>
+</body>
+</html>
